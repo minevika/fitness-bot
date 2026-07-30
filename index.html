@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex Fitness — Фитнес Клуб</title>
+    <style>
+        /* Стили демонстрационного сайта */
+        body { font-family: 'Arial', sans-serif; margin: 0; padding: 0; background: #f4f4f9; color: #333; }
+        header { background: #1a1a24; color: white; padding: 60px 20px; text-align: center; }
+        .container { max-width: 800px; margin: 40px auto; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        /* Стили виджета чата */
+        #chat-widget { position: fixed; bottom: 20px; right: 20px; z-index: 1000; font-family: inherit; }
+        #chat-icon { width: 60px; height: 60px; background: #ff4500; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: white; font-size: 30px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.2s; }
+        #chat-icon:hover { transform: scale(1.1); }
+        #chat-window { width: 350px; height: 500px; background: white; border-radius: 12px; box-shadow: 0 5px 25px rgba(0,0,0,0.2); display: none; flex-direction: column; overflow: hidden; border: 1px solid #ddd; }
+        #chat-header { background: #1a1a24; color: white; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        #close-chat { cursor: pointer; font-size: 20px; }
+        #chat-messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #f9f9f9; }
+        
+        /* Стили сообщений */
+        .msg { max-width: 80%; padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+        .msg.user { background: #ff4500; color: white; align-self: flex-end; border-bottom-right-radius: 0; }
+        .msg.bot { background: #e9e9eb; color: #222; align-self: flex-start; border-bottom-left-radius: 0; }
+        
+        /* Стили динамических кнопок */
+        #chat-buttons { padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; background: #f9f9f9; border-top: 1px solid #eee; }
+        .suggested-btn { background: white; border: 1px solid #ff4500; color: #ff4500; padding: 6px 12px; border-radius: 16px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+        .suggested-btn:hover { background: #ff4500; color: white; }
+        
+        /* Поле ввода */
+        #chat-input-container { display: flex; border-top: 1px solid #eee; padding: 10px; background: white; }
+        #chat-input { flex: 1; border: 1px solid #ddd; padding: 8px 12px; border-radius: 20px; outline: none; font-size: 14px; }
+        #send-btn { background: none; border: none; color: #ff4500; font-size: 20px; cursor: pointer; margin-left: 8px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Добро пожаловать в Apex Fitness</h1>
+        <p>Лучший тренировочный комплекс в вашем городе</p>
+    </header>
+    <div class="container">
+        <h2>О нас</h2>
+        <p>Мы предлагаем современные тренажеры, просторные залы и команду профессиональных тренеров, готовых помочь вам достичь любых спортивных целей.</p>
+    </div>
+
+    <!-- Виджет чата -->
+    <div id="chat-widget">
+        <div id="chat-icon">💬</div>
+        <div id="chat-window">
+            <div id="chat-header">
+                <span>Ассистент Apex Fitness</span>
+                <span id="close-chat">&times;</span>
+            </div>
+            <div id="chat-messages">
+                <div class="msg bot">Привет! Я виртуальный помощник Apex Fitness. Чем могу помочь?</div>
+            </div>
+            <div id="chat-buttons"></div>
+            <div id="chat-input-container">
+                <input type="text" id="chat-input" placeholder="Напишите ваш вопрос..." autocomplete="off">
+                <button id="send-btn">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Генерируем случайный ID сессии для текущей вкладки браузера
+        const sessionId = "web_session_" + Math.random().toString(36).substring(2, 11);
+        const webhookUrl = "https://faq-train-bot-vika20.amvera.io/webhook/409011f7-ca8d-4309-a93d-41a1823ec235";
+
+        const chatIcon = document.getElementById('chat-icon');
+        const chatWindow = document.getElementById('chat-window');
+        const closeChat = document.getElementById('close-chat');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatButtons = document.getElementById('chat-buttons');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        // Переключение видимости окна чата
+        chatIcon.onclick = () => { chatWindow.style.display = 'flex'; chatIcon.style.display = 'none'; };
+        closeChat.onclick = () => { chatWindow.style.display = 'none'; chatIcon.style.display = 'flex'; };
+
+        // Функция отправки сообщения
+        async function sendMessage(text) {
+            if (!text.trim()) return;
+
+            // Отображаем сообщение пользователя
+            appendMessage(text, 'user');
+            chatInput.value = '';
+            chatButtons.innerHTML = ''; // Очищаем старые кнопки
+
+            // Показываем индикатор загрузки от ИИ
+            const loadingId = appendMessage('Думаю...', 'bot');
+
+            try {
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sessionId, message: text })
+                });
+                
+                const data = await response.json();
+                
+                // Удаляем индикатор загрузки и ставим ответ ИИ
+                document.getElementById(loadingId).remove();
+                appendMessage(data.ai_answer, 'bot');
+
+                // Рендерим новые динамические кнопки, если они есть
+                if (data.suggested_buttons && Array.isArray(data.suggested_buttons)) {
+                    data.suggested_buttons.forEach(btnText => {
+                        const btn = document.createElement('button');
+                        btn.className = 'suggested-btn';
+                        btn.innerText = btnText;
+                        btn.onclick = () => sendMessage(btnText); // При клике шлем текст кнопки в ИИ
+                        chatButtons.appendChild(btn);
+                    });
+                }
+            } catch (error) {
+                document.getElementById(loadingId).innerText = 'Ошибка соединения с сервером.';
+            }
+        }
+
+        function appendMessage(text, sender) {
+            const id = 'msg-' + Date.now();
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg ${sender}`;
+            msgDiv.id = id;
+            msgDiv.innerText = text;
+            chatMessages.appendChild(msgDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return id;
+        }
+
+        // Слушатели событий отправки
+        sendBtn.onclick = () => sendMessage(chatInput.value);
+        chatInput.onkeypress = (e) => { if (e.key === 'Enter') sendMessage(chatInput.value); };
+    </script>
+</body>
+</html>

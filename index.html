@@ -102,6 +102,8 @@
                 });
                 
                 const data = await response.json();
+                console.log("Ответ от n8n:", data);
+
                 
                 // Удаляем индикатор загрузки и ставим ответ ИИ
                 document.getElementById(loadingId).remove();
